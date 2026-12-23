@@ -24,7 +24,7 @@ deploy() {
 register() {
     mkdir -p /var/cpanel/webmail
     # Same registration file that other third-party webmail apps use on cPanel.
-    printf -- '---\ndisplayname: "X Mail"\nicon: /3rdparty/xmail/assets/icon-64.png\nurl: /3rdparty/xmail/index.php\n' > "$REG.tmp" && chmod 644 "$REG.tmp" && mv -f "$REG.tmp" "$REG"
+    printf -- '---\ndisplayname: "X Mail"\nicon: /3rdparty/xmail/assets/webmail.svg\nurl: /3rdparty/xmail/index.php\n' > "$REG.tmp" && chmod 644 "$REG.tmp" && mv -f "$REG.tmp" "$REG"
 }
 
 hook() {

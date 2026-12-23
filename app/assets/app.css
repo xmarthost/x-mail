@@ -16,7 +16,7 @@ svg.i{width:20px;height:20px;fill:currentColor;flex:none;display:block}
 .i-fwd{transform:scaleX(-1)}.wf .i-Aa{width:26px;height:26px}.i .f{display:none}.on>.i .f{display:inline}.on>.i .o{display:none}
 #app{height:100dvh;display:flex;flex-direction:column}
 .splash{margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;font-size:22px}
-.splash>span{display:flex;align-items:center;gap:14px;font-size:44px;font-weight:500;color:var(--dim)}.splash img{width:90px;height:68px}
+.splash>span{display:flex;align-items:center;gap:14px;font-size:44px;font-weight:500;color:var(--dim)}.splash img{width:94px;height:62px}
 .splash i{width:120px;height:4px;border-radius:4px;background:linear-gradient(90deg,#1fd0ae,#00806a,#1fd0ae) 0/200%;animation:sl 1.2s linear infinite}
 @keyframes sl{to{background-position:-200% 0}}
 .err{margin:auto;max-width:420px;text-align:center;padding:24px}
@@ -29,7 +29,7 @@ svg.i{width:20px;height:20px;fill:currentColor;flex:none;display:block}
 /* top bar */
 .top{display:flex;align-items:center;height:64px;padding:0 14px 0 8px;flex:none;gap:4px}.top>.menu{width:48px;height:48px}.top>.menu svg,.top .dk svg{width:24px;height:24px}
 .brand{display:flex;align-items:center;gap:8px;width:196px;font-size:22px;font-weight:500;flex:none;color:var(--dim);text-decoration:none}
-.brand img{width:45px;height:34px}
+.brand img{width:46px;height:30px}[data-theme=dark] :is(.brand,.splash) img{filter:brightness(1.55)}
 .search{flex:0 1 720px;display:flex;align-items:center;height:48px;border-radius:24px;background:var(--field);padding:0 8px 0 4px;position:relative}.search .go{margin-right:4px}.search .ib svg{width:24px;height:24px}
 .search:focus-within{background:var(--raise);box-shadow:0 1px 1px #4145494d,0 1px 3px 1px #41454926}
 .search input[type=search]{flex:1;min-width:0;border:0;background:none;outline:0;font-size:16px;height:100%;appearance:none}

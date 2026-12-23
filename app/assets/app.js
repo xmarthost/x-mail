@@ -1,6 +1,7 @@
 /* X Mail client. Plain JavaScript, no framework and no build step. */
 (() => {
 'use strict';
+const MARK = 'assets/mark.svg' + new URL(document.currentScript.src).search; // same version as this file, so an old logo is never cached
 const $ = (s, r = document) => r.querySelector(s);
 // Material Symbols, Apache License 2.0
 const P = {
@@ -240,7 +241,7 @@ function frame() {
   side = h('nav.side', { 'aria-label': 'Folders' }); lh = h('div.host.lh'); tho = h('div.host.tho'); main = h('main.main', null, lh, tho); rail = h('aside.rail', { 'aria-label': 'Side panel' }); suggest(sbox);
   app.replaceChildren(
     h('header.top', null, ib('menu', 'Menu', () => isPhone() ? side.classList.toggle('open') : side.classList.toggle('mini'), 'menu'),
-      h('a.brand', { href: '#f/INBOX/0', title: S.brand, 'aria-label': S.brand }, h('img', { src: 'assets/mark.svg', alt: '' }), h('span', null, word())), sbox, h('div.sp'),
+      h('a.brand', { href: '#f/INBOX/0', title: S.brand, 'aria-label': S.brand }, h('img', { src: MARK, alt: '' }), h('span', null, word())), sbox, h('div.sp'),
       ib('help', 'Keyboard shortcuts', () => settings('Shortcuts'), 'dk'), ib('gear', 'Settings', () => openRail('qs'), 'dk'), ib('apps', 'Apps', e => apps(e.currentTarget), 'dk'), h('button', { title: S.user, 'aria-label': 'Account', cls: 'me', onclick: e => account(e.currentTarget) }, avatar({ n: S.set.name, a: S.user }))),
     h('div.mid', null, side, main, rail, h('div.scrim', { onclick: () => side.classList.remove('open') })),
     h('button.fab', { onclick: () => compose(), 'aria-label': 'Compose' }, ic('edit'), h('span', null, 'Compose')), h('div.wins'));
@@ -268,7 +269,7 @@ function drawSide() {
     { bold: r === 'inbox', drop: ['inbox', 'archive', 'trash', 'junk'].includes(r) && (() => act(r === 'junk' ? 'spam' : r, picked())) }); };
   const own = S.folders.filter(x => !x.role && x.sel).sort((a, b) => a.name.localeCompare(b.name));
   const t = side.scrollTop, more = mem.get('more', false);
-  side.replaceChildren(h('div.brand.mbrand', { style: 'display:none;padding:4px 0 14px 12px;width:auto', 'aria-label': S.brand }, h('img', { src: 'assets/mark.svg', alt: '' }), word()),
+  side.replaceChildren(h('div.brand.mbrand', { style: 'display:none;padding:4px 0 14px 12px;width:auto', 'aria-label': S.brand }, h('img', { src: MARK, alt: '' }), word()),
     h('button.compose', { onclick: () => compose() }, ic('edit'), h('span.t', null, 'Compose')),
     ...[f('inbox'), n('star', 'Starred', 'starred', ''), f('snoozed'), f('sent'), f('drafts'), n('bag', 'Purchases', 'purchases', ''), n(more ? 'up' : 'down', more ? 'Less' : 'More', '-', '-', 0, { fn: () => { mem.set('more', !more); drawSide(); } }),
       ...(more ? [n('imp', 'Important', 'important', ''), f('scheduled'), n('all', 'All Mail', 'all', ''), f('junk'), f('trash'), n('subs', 'Manage subscriptions', '-', '-', 0, { fn: subsDlg }), n('gear', 'Manage labels', '-', '-', 0, { fn: () => settings('Labels') }), n('plus', 'Create new label', '-', '-', 0, { fn: () => editLabel() })] : [])].filter(Boolean),
