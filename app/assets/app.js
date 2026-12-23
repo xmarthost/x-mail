@@ -34,6 +34,7 @@ left: 'M561-240 320-481l241-241 43 43-198 198 198 198-43 43Z',
 right: 'M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z',
 down: 'M480-344 240-584l43-43 197 197 197-197 43 43-240 240Z',
 back: 'm274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z',
+minus: 'M200-450v-60h560v60H200Z',
 plus: 'M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z',
 gear: 'm388-80-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l108 78-93 164-118-54q-16 13-36.5 25.5T592-206L572-80H388Zm48-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z',
 refresh: 'M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z',
@@ -528,12 +529,49 @@ function msgEl(m) {
   if (m.remote && !ok) b.append(h('div.note', null, ic('image'), 'Images are hidden to protect your privacy.', h('button', { onclick: () => { m.img = 1; el.replaceWith(msgEl(m)); } }, 'Show images'), !junk && h('button', { onclick: async () => { m.img = 1; el.replaceWith(msgEl(m)); try { await save({ trust: from.a }); } catch (e) { fail(e); } } }, 'Always from ' + from.a)));
 
   m.imgOk = ok; b.append(bodyFrame(m, ok));
-  if (m.atts.length) b.append(h('div.atts', null, m.atts.map(a => {
-    const u = `api.php?a=att&f=${encodeURIComponent(m.f)}&u=${m.u}&p=${a.p}`, img = /^image\/(png|jpe?g|gif|webp)$/.test(a.type) && a.size < 3e6, view = img || a.type === 'application/pdf';
-    return h('a.att', { href: view ? u + '&in=1' : u, target: view ? '_blank' : null, rel: 'noopener', download: view ? null : a.name, title: a.name }, h('div.pv', null, img ? h('img', { src: u + '&in=1', loading: 'lazy', alt: '' }) : (a.name.split('.').pop() || 'file').slice(0, 5).toUpperCase()),
-      h('div.nf', null, h('span', null, a.name), h('small', null, bytes(a.size)), view && h('span.ib.sm', { role: 'button', style: 'flex:none', title: 'Download', onclick: e => { e.preventDefault(); download(u, a.name); } }, ic('dl'))));
+  if (m.atts.length) b.append(h('div.atts', null, m.atts.map((a, n) => {
+    const u = attUrl(m, a), img = /^image\/(png|jpe?g|gif|webp)$/.test(a.type) && a.size < 3e6, view = kindOf(a) !== '';
+    const open = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); viewer(m.atts.map(x => ({ ...x, u: attUrl(m, x) })), n); };
+    return h('a.att', { href: view ? u + '&in=1' : u, target: '_blank', rel: 'noopener', title: a.name, onclick: open }, h('div.pv', null, img ? h('img', { src: u + '&in=1', loading: 'lazy', alt: '' }) : (a.name.split('.').pop() || 'file').slice(0, 5).toUpperCase()),
+      h('div.nf', null, h('span', null, a.name), h('small', null, bytes(a.size)), h('span.ib.sm', { role: 'button', style: 'flex:none', title: 'Download', onclick: e => { e.preventDefault(); e.stopPropagation(); download(u, a.name); } }, ic('dl'))));
   })));
   return el;
+}
+const attUrl = (m, a) => `api.php?a=att&f=${encodeURIComponent(m.f)}&u=${m.u}&p=${a.p}`;
+const kindOf = a => /^image\/(png|jpe?g|gif|webp|bmp)$/.test(a.type) ? 'img' : a.type === 'application/pdf' ? 'pdf' : (/^text\//.test(a.type) || /\.(txt|csv|log|md|json|xml|ics)$/i.test(a.name)) && a.size < 1e6 ? 'txt' : '';
+/** Attachments open over the page: back, name, print, download, zoom, and arrows between files. */
+function viewer(list, at) {
+  const prev = document.activeElement, stage = h('div.vs'), name = h('span.vn'), icon = h('span.vi'), pct = h('span.vp'); let img = null, z = 1, base = 0, alive = true, gen = 0;
+  const cur = () => list[at], shut = () => { if (!alive) return; alive = false; gen++; removeEventListener('popstate', shut); removeEventListener('resize', fit); o.remove(); prev && prev.focus && prev.focus(); };
+  // The phone's back button closes the viewer, not the mail.
+  const close = () => { if (alive) history.back(); };
+  const size = v => { if (!img || !base) return; const B = img.getBoundingClientRect(), s = stage.getBoundingClientRect(), cx = s.left + stage.clientWidth / 2, cy = s.top + stage.clientHeight / 2, fx = B.width ? (cx - B.left) / B.width : .5, fy = B.height ? (cy - B.top) / B.height : .5; z = Math.min(8, Math.max(.25, v)); img.style.width = base * z + 'px'; stage.classList.toggle('big', z > 1); pct.textContent = Math.round(z * 100) + '%'; const N = img.getBoundingClientRect(); stage.scrollLeft += N.left + N.width * fx - cx; stage.scrollTop += N.top + N.height * fy - cy; };
+  function fit() { if (!img || !img.naturalWidth) return; const p = isPhone() ? 0 : 140; base = Math.min(img.naturalWidth, stage.clientWidth - p, (stage.clientHeight - (isPhone() ? 0 : 24)) * img.naturalWidth / img.naturalHeight); z = 1; size(1); }
+  const none = t => h('div.vx', null, h('b', null, t), h('div', null, h('button.btn', { onclick: () => download(cur().u, cur().name) }, ic('dl'), 'Download'), kindOf(cur()) && h('button.btn.alt', { onclick: () => window.open(cur().u + '&in=1', '_blank', 'noopener') }, ic('newwin'), 'Open')));
+  const draw = () => {
+    const a = cur(), k = kindOf(a), my = ++gen; img = null; base = 0; stage.classList.remove('big'); stage.scrollTo(0, 0);
+    name.textContent = a.name; name.title = a.name; icon.replaceChildren(fico(a.name)); zoom.hidden = k !== 'img'; pb.hidden = k !== 'img' && k !== 'txt'; ob.hidden = !k; L.hidden = at === 0; R.hidden = at === list.length - 1;
+    if (k === 'img') { const i = h('img', { alt: a.name, draggable: 'false' }); i.onload = () => { if (my !== gen) return; img = i; fit(); i.style.visibility = ''; }; i.onerror = () => { if (my === gen) stage.replaceChildren(none('This picture could not be shown')); }; i.style.visibility = 'hidden'; stage.replaceChildren(i); i.src = a.u + '&in=1'; }
+    else if (k === 'pdf' && !isPhone() && navigator.pdfViewerEnabled !== false) stage.replaceChildren(h('iframe', { src: a.u + '&in=1', title: a.name }));
+    else if (k === 'txt') { const p = h('pre', null, 'Loading...'); stage.replaceChildren(p); fetch(a.u).then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { p.textContent = t; }, () => { if (my === gen) stage.replaceChildren(none('This file could not be shown')); }); }
+    else stage.replaceChildren(none(k === 'pdf' ? a.name : 'No preview available'));
+  };
+  const step = d => { if (list[at + d]) { at += d; draw(); o.focus(); } };
+  const print = () => { const f = h('iframe', { style: 'position:fixed;left:-9999px;width:800px;height:600px', title: 'Print' }); document.body.append(f); const d = f.contentDocument, go = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }; if (img) { const i = d.createElement('img'); i.style.maxWidth = '100%'; i.onload = go; i.src = img.src; d.body.append(i); } else { const p = d.createElement('pre'); p.style.whiteSpace = 'pre-wrap'; p.textContent = stage.textContent; d.body.append(p); go(); } };
+  const pb = ib('print', 'Print', print), ob = ib('newwin', 'Open in new window', () => window.open(cur().u + '&in=1', '_blank', 'noopener')), L = ib('left', 'Previous', () => step(-1), 'vl'), R = ib('right', 'Next', () => step(1), 'vr');
+  const zoom = h('div.vz', null, ib('minus', 'Zoom out', () => size(z / 1.25)), pct, ib('plus', 'Zoom in', () => size(z * 1.25)));
+  const o = h('div.vw', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Attachment', tabindex: '-1' }, h('header', null, ib('back', 'Close', close), icon, name, pb, ib('dl', 'Download', () => download(cur().u, cur().name)), ob), stage, L, R, zoom);
+  o.addEventListener('keydown', e => {
+    e.stopPropagation(); const f = { Escape: close, ArrowLeft: () => step(-1), ArrowRight: () => step(1), '+': () => size(z * 1.25), '=': () => size(z * 1.25), '-': () => size(z / 1.25), '0': fit }[e.key]; if (f && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return f(); }
+    if (e.key === 'Tab') { const b = [...o.querySelectorAll('button')].filter(x => x.offsetParent), i = b.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === b.length - 1) { e.preventDefault(); b.at(e.shiftKey ? -1 : 0).focus(); } }
+  });
+  let dn = null; // drag moves a zoomed picture, a sideways swipe changes the file, a click beside it closes
+  stage.addEventListener('pointerdown', e => { dn = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, m: 0, k: e.pointerType }; });
+  stage.addEventListener('pointermove', e => { if (!dn) return; const x = e.clientX - dn.x, y = e.clientY - dn.y; dn.m = Math.max(dn.m, Math.abs(x), Math.abs(y)); if (z > 1 && dn.k === 'mouse' && e.buttons) { stage.scrollLeft = dn.l - x; stage.scrollTop = dn.t - y; } });
+  stage.addEventListener('pointerup', e => { const d = dn; dn = null; if (!d) return; const x = e.clientX - d.x; if (d.k !== 'mouse' && z <= 1 && Math.abs(x) > 60 && Math.abs(e.clientY - d.y) < 60) step(x < 0 ? 1 : -1); else if (d.m < 6 && e.target === stage) close(); });
+  stage.addEventListener('dblclick', e => { if (e.target === img) size(z > 1 ? 1 : 2); });
+  stage.addEventListener('wheel', e => { if (img && (e.ctrlKey || z <= 1)) { e.preventDefault(); size(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); } }, { passive: false });
+  document.body.append(o); history.pushState(null, '', location.href); addEventListener('popstate', shut); addEventListener('resize', fit); draw(); o.focus();
 }
 function details(a, m) {
   const L = l => l.map((x, i) => [i ? ', ' : '', x.n ? [h('b', { style: 'font-weight:' + (l === m.from ? 700 : 400) }, x.n), ' <' + x.a + '>'] : x.a]), rw = (k, ...v) => h('tr', null, h('td', null, k + ':'), h('td', null, v));
@@ -557,6 +595,7 @@ function bodyFrame(m, images, print) {
   f.addEventListener('load', () => {
     const d = f.contentDocument; if (!d || !d.body) return;
     if (images) d.querySelectorAll('img[data-xsrc]').forEach(i => { i.src = i.dataset.xsrc; }); else d.querySelectorAll('img[data-xsrc]').forEach(i => { if (+i.getAttribute('width') < 4) i.remove(); });
+    if (!print) d.querySelectorAll('img[src^="api.php?a=att"]').forEach(i => { if (i.closest('a')) return; i.style.cursor = 'zoom-in'; i.addEventListener('click', () => i.naturalWidth > 80 && viewer([{ name: i.alt || 'Image', type: 'image/png', u: i.getAttribute('src').replace(/&in=1/, '') }], 0)); });
     let q = null;
     if (!print && T && T.msgs && T.msgs.length > 1) { q = d.querySelector('.gmail_quote') || [...d.querySelectorAll('body>blockquote,body>div>blockquote')].at(-1); const p = q && q.previousElementSibling; if (q && q.textContent.trim().length > 40 && d.body.textContent.trim().length > q.textContent.trim().length + 2) { const hid = [q]; if (p && /:\s*$/.test(p.textContent) && p.textContent.length < 300) hid.push(p); const set = v => hid.forEach(x => { x.style.display = v; }); set('none'); w.append(h('button.dots', { title: 'Show quoted text', 'aria-label': 'Show quoted text', onclick: e => { const sh = q.style.display; set(sh ? '' : 'none'); size(); } }, '•••')); } }
     let lw = 0;
@@ -865,7 +904,7 @@ const KEYS = [['c', 'Compose'], ['/', 'Search'], ['j / k', 'Older / newer'], ['E
 let gAt = 0;
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (popEl) return closePop(); if (sel.size) { sel.clear(); return drawList(); } }
-  if (!S.set || !S.set.keys || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || $('.ov')) return;
+  if (!S.set || !S.set.keys || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || $('.ov,.vw')) return;
   const k = e.key, l = picked().length ? picked() : rows[cur] ? [rows[cur]] : [], last = T && T.msgs && T.msgs.filter(m => !m.draft).at(-1), bar = $('.bar', T ? tho : lh);
   if (Date.now() - gAt < 1200) { gAt = 0; const to = { i: 'inbox', t: 'sent', d: 'drafts' }[k]; if (k === 's') { e.preventDefault(); return go('starred'); } if (to && byRole(to)) { e.preventDefault(); return go('f', byRole(to).id); } }
   const mv = d => { if (T) { const i = rows.indexOf(T.row) + d; if (rows[i]) { cur = i; openRow(rows[i]); } return; } cur = Math.max(0, Math.min(rows.length - 1, cur + d)); drawList(); const r = $('.row.cur'); r && r.scrollIntoView({ block: 'nearest' }); }, R = l[0] && folder(l[0].f).role;
