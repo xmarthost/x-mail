@@ -54,7 +54,8 @@ final class Smtp
         if (!preg_match('/^AUTH[ =](.*)$/mi', $ehlo, $m)) throw new SmtpUnavailable('Outgoing mail server does not offer a login');
         if (stripos($m[1], 'PLAIN') !== false) $r = $this->cmd('AUTH PLAIN ' . base64_encode("\0$user\0$pass"));
         else { $this->cmd('AUTH LOGIN'); $this->cmd(base64_encode($user)); $r = $this->cmd(base64_encode($pass)); }
-        if ($r[0] !== 235) throw new SmtpUnavailable('Outgoing mail server rejected the login');
+        // Only one-click sessions (login user/KEY) may fall back to local submission. A refused mailbox password must stay refused.
+        if ($r[0] !== 235) throw strpos($user, '/') ? new SmtpUnavailable('Outgoing mail server rejected the login') : new SmtpError('The mail server does not allow this mailbox to send');
 
         $this->need($this->cmd("MAIL FROM:<$from>"), 250);
         foreach ($rcpt as $a) {

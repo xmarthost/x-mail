@@ -133,4 +133,20 @@ def head(subj, top, rest=''):
 AR = 'Authentication-Results: srv.test; dkim=pass header.d=send.test header.s=x\r\n'; RC = 'Received: from a by srv.test with esmtps (TLS1.3) id 1; Wed, 23 Dec 2026 10:00:00 +0000\r\n'
 m = head('Trusted head', 'Received: from srv by srv with LMTP id 2; Wed, 23 Dec 2026 10:00:01 +0000\r\n' + RC, 'Return-Path: <b@mail.send.test>\r\n'); check('delivery facts', m['tls'] and m['by'] == 'mail.send.test' and m['signed'] == '', {k: m[k] for k in ('tls', 'by', 'signed')})
 check('signed-by', head('Signed head', AR + RC)['signed'] == 'send.test'); check('forged signed-by ignored', head('Forged head', RC + AR)['signed'] == ''); check('forged without Received ignored', head('Forged two', AR)['signed'] == '')
+PH = 'X-XMail-Picture: ' + png + '\r\n'
+check('unverified sender picture hidden', head('Pic forged', RC, PH)['pic'] == ''); check('verified sender picture shown', head('Pic signed', AR + RC, PH)['pic'].startswith('data:image/png'))
+check('signature of another domain is not enough', head('Pic other', AR.replace('send.test', 'evil.test') + RC, PH)['pic'] == '')
+call('contact', {'a': 'a@send.test', 'n': 'A'}); check('known person picture shown', head('Pic known', RC, PH)['pic'].startswith('data:image/png'))
+import urllib.error
+def raw(path, d=None, h={}):
+    try: r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:18080/' + path, d, h)); return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e: return e.code, e.headers, e.read()
+check('no cross-site calls', raw('api.php?a=settings', b'{}')[0] == 405 and raw('api.php?a=boot')[0] == 405)
+check('internal methods closed', all(raw('api.php?a=' + a, b'{}', {'X-XMail': '1'})[0] == 404 for a in ('mail', 'done', 'config', '__construct', 'due', 'address', 'compose')))
+evil = ['../../../../etc/passwd', '../settings', 'a' * 31 + '/', '0' * 32 + '/../x']
+check('file paths refused', all(raw('api.php?a=upfile&id=' + urllib.parse.quote(b))[0] in (404, 422) for b in evil) and call('send', {'to': [{'a': 'x@y.test'}], 'html': 'x', 'files': [evil[0]]})[0] == 422)
+check('IMAP commands not injected', all(call('list', {'f': f})[0] == 422 for f in ('INBOX\r\nX LOGOUT', '"', '../x')) and call('list', {'q': 'from:"a\r\nX1 DELETE INBOX"'})[0] == 200 and call('list', {'f': 'INBOX'})[0] == 200)
+check('recipient and header injection refused', call('send', {'to': [{'a': 'x@y.test>\r\nRCPT TO:<z@y.test'}], 'html': 'x'})[0] == 422)
+call('send', {'to': [{'a': 'x@y.test', 'n': 'N\r\nBcc: z@y.test'}], 'subject': 'Inj\r\nBcc: z@y.test', 'html': 'x', 'irt': '<a@b>\n', 'refs': ['<c@d>\r\nX-Bad: 1']}); r = find('Inj', f=F('sent')); s, _, b = raw(f"api.php?a=raw&f={urllib.parse.quote(r['f'])}&u={r['u'][-1]}"); check('mail headers not injected', s == 200 and b'\nBcc:' not in b and b'X-Bad' not in b and b'\nMIME-Version' in b.split(b'\r\n\r\n')[0], b[:500])
+s, h, _ = raw('api.php?a=upload&name=x.svg&type=image/svg%2Bxml', b'<svg onload=alert(1)>', {'X-XMail': '1'}); i = json.loads(_)['id']; s, h, _ = raw('api.php?a=upfile&id=' + i); check('SVG and HTML only download', h['Content-Type'] == 'application/octet-stream' and 'attachment' in h['Content-Disposition'] and 'sandbox' in h['Content-Security-Policy'] and h['X-Content-Type-Options'] == 'nosniff')
 print(f'{ok} passed, {bad} failed'); sys.exit(bool(bad))

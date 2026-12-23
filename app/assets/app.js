@@ -159,14 +159,16 @@ const bytes = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' 
 const nm = a => a.n || a.a.split('@')[0];
 const mine = a => a.a.toLowerCase() === S.user.toLowerCase();
 const wantPics = new Set(); let picT;
-function avatar(a, look, own) {
+/** Company logos (SVG) are shown only on messages whose sender was verified, so a forged address never gets the real logo. */
+const okPic = (p, v) => p && (v || !p.startsWith('data:image/svg')) ? p : '';
+function avatar(a, look, own, ver) {
   const s = (a && (a.n || a.a)) || '?', k = a ? a.a.toLowerCase() : ''; let x = 0; for (const c of k) x = (x * 31 + c.codePointAt(0)) % 360;
   const e = h('span.av', { style: `background:hsl(${x} 48% 38%)`, 'aria-hidden': 'true' }, [...s.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?');
-  const pic = own || (a && mine(a) ? S.pic : S.pics[k]);
+  const pic = own || (a && mine(a) ? S.pic : okPic(S.pics[k], ver));
   if (pic) e.replaceChildren(h('img', { src: pic, alt: '' }));
   else if (look && k && S.set.pics && S.pics[k] === undefined && !mine(a)) {
-    e.dataset.a = k; wantPics.add(k); clearTimeout(picT);
-    picT = setTimeout(async () => { const l = [...wantPics].slice(0, 60); l.forEach(y => { wantPics.delete(y); S.pics[y] = ''; }); try { const r = (await api('pics', { a: l })).pics; Object.assign(S.pics, r); document.querySelectorAll('.av[data-a]').forEach(v => { if (S.pics[v.dataset.a]) v.replaceChildren(h('img', { src: S.pics[v.dataset.a], alt: '' })); }); } catch (y) {} }, 200);
+    e.dataset.a = k; if (ver) e.dataset.v = 1; wantPics.add(k); clearTimeout(picT);
+    picT = setTimeout(async () => { const l = [...wantPics].slice(0, 60); l.forEach(y => { wantPics.delete(y); S.pics[y] = ''; }); try { const r = (await api('pics', { a: l })).pics; Object.assign(S.pics, r); document.querySelectorAll('.av[data-a]').forEach(v => { if (okPic(S.pics[v.dataset.a], v.dataset.v)) v.replaceChildren(h('img', { src: S.pics[v.dataset.a], alt: '' })); }); } catch (y) {} }, 200);
   }
   return e;
 }
@@ -513,7 +515,7 @@ function msgEl(m) {
   const from = m.from[0] || { n: '', a: 'unknown' }, el = h('section.msg'), open = m.exp;
   const list = l => l.map(a => mine(a) ? 'me' : nm(a)).join(', ');
   const plain = m._t ??= (new DOMParser().parseFromString(m.html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/</g, ' <'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
-  el.append(h('div.mh', { onclick: () => { if (m.draft) return editDraft(m.f, m.u); if (getSelection().toString()) return; m.exp = !m.exp; el.replaceWith(msgEl(m)); } }, avatar(from, folder(m.f).role !== 'junk', m.pic),
+  el.append(h('div.mh', { onclick: () => { if (m.draft) return editDraft(m.f, m.u); if (getSelection().toString()) return; m.exp = !m.exp; el.replaceWith(msgEl(m)); } }, avatar(from, folder(m.f).role !== 'junk', m.pic, m.ok),
     h('div.in', null, h('div.nm', null, m.draft ? h('span.draft', null, 'Draft') : from.n || from.a, open && from.n && h('span.em', null, '<' + from.a + '>'), open && m.unsub && h('button.uns', { onclick: e => { e.stopPropagation(); unsub(m.unsub); } }, 'Unsubscribe')), open ? h('div.to', null, 'to ' + (list([...m.to, ...m.cc]) || 'undisclosed recipients'), ' ', h('button.dtb', { 'aria-label': 'Show details', title: 'Show details', onclick: e => { e.stopPropagation(); details(e.currentTarget, m); } }, ic('caret'))) : h('div.to', null, plain)),
     h('div.rt', null, m.atts.length > 0 && !open && ic('clip'), h('span', { title: longDate(m.date) }, isPhone() ? shortDate(m.date) : msgDate(m.date)),
       open && [h('button.st', { cls: m.star ? 'on' : '', 'aria-label': 'Star', title: 'Star', onclick: async e => { e.stopPropagation(); m.star = !m.star; e.currentTarget.classList.toggle('on', m.star); T.row.star = T.msgs.some(x => x.star); try { await api('flag', { items: [{ f: m.f, u: [m.u] }], [m.star ? 'add' : 'del']: ['star'] }); } catch (x) { fail(x); } } }, ic('star', 'fill')),

@@ -268,7 +268,7 @@ final class App
         }
         foreach ($files as $f) $size += (int)@filesize($f['path']);
         if ($size > $this->cfg['max_message_mb'] * 1048576) throw new \RuntimeException("Attachments are larger than {$this->cfg['max_message_mb']} MB");
-        $idre = '/^<[^<>\s"\\\\]{1,300}>$/'; $from = $this->address();
+        $idre = '/^<[^<>\s"\\\\]{1,300}>$/D'; $from = $this->address();
         $m = $lists + ['from' => ['n' => $this->set['name'], 'a' => $from], 'subject' => mb_substr((string)($d['subject'] ?? ''), 0, 900), 'html' => $html, 'files' => $files,
             'mid' => '<' . bin2hex(random_bytes(16)) . '@' . substr(strrchr($from, '@'), 1) . '>', 'irt' => preg_match($idre, (string)($d['irt'] ?? '')) ? $d['irt'] : '',
             'refs' => array_slice(array_values(array_filter((array)($d['refs'] ?? []), fn($r) => is_string($r) && preg_match($idre, $r))), -20)];

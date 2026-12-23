@@ -119,7 +119,7 @@ final class Html
     {
         if (strpos($s, '\\') !== false) $s = str_replace('\\', '', $s);
         $s = preg_replace('#/\*.*?\*/#s', '', $s) ?? '';
-        $s = preg_replace('/@import[^;]*;?/i', '', $s) ?? '';
+        $s = preg_replace('/@import/i', '@x-off', $s) ?? ''; // renamed, never cut out, so the pieces around it cannot form a new one
         $s = preg_replace('/(url|image|image-set|expression|src)\s*\([^)]*\)?/i', 'none', $s) ?? '';
         return preg_replace('/(behavior|-moz-binding)\s*:/i', 'x-off:', $s) ?? '';
     }

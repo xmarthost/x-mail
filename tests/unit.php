@@ -10,6 +10,6 @@ $s = Smtp::stripBcc($m);
 $t('bcc stripped before sending', strpos($s, 'hidden') === false && strpos($s, 'Bcc: body text stays') !== false && strpos($s, "\r\nSubject: s\r\n") !== false);
 $t('address parsing', Mime::addresses('"Khan, Ali" <a@b.c>, x@y.z (Zed), Team: d@e.f;')[0] === ['n' => 'Khan, Ali', 'a' => 'a@b.c']);
 foreach (['<a href="java&#10;script:alert(1)">x</a>', '<a href=" jAvAsCrIpT:alert(1)">x</a>', '<img src="data:image/svg+xml;base64,PHN2Zz4=">', '<div style="background:u\\72l(//e.test/x)">x</div>',
-    '<style>@import "//e.test/x";a{b:url(//e.test)}</style><b>y</b>', '<a href="data:text/html,x">x</a>', '<base href="//e.test">', '<meta http-equiv=refresh content="0;//e.test">'] as $x)
+    '<style>@import "//e.test/x";a{b:url(//e.test)}</style><b>y</b>', '<a href="data:text/html,x">x</a>', '<base href="//e.test">', '<style>@im@import;port "//e.test/x";</style>', '<style>@@importimport "//e.test/x";</style>', '<svg><style><img src=x onerror=alert(1)></style></svg>', '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>', '<form action="//e.test"><input name=x></form>', '<meta http-equiv=refresh content="0;//e.test">'] as $x)
     $t("sanitize $x", !preg_match('/alert|svg|url\s*\(|src=|href=|data:text|refresh|@import/i', (new Html())->clean($x)));
 echo $n ? "$n failed\n" : "unit ok\n"; exit($n ? 1 : 0);

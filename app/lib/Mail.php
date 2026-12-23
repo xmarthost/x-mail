@@ -345,15 +345,19 @@ final class Mail
 
     private function open(string $folder, array $uids): array
     {
-        $out = [];
+        $out = []; $known = null;
         foreach ($this->imap->fetch(array_slice($uids, -80), 'UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER]') as $uid => $r) {
             $h = Mime::parseHeaders((string)($r['BODY[HEADER]'] ?? ''));
             $parts = Mime::parts($r['BODYSTRUCTURE'] ?? []);
             [$html, $remote, $used] = $this->render($folder, $uid, $parts, false);
-            $out[] = $this->head($h, $r) + self::trust((string)($r['BODY[HEADER]'] ?? ''), $h) + ['f' => $folder, 'u' => $uid, 'size' => (int)($r['RFC822.SIZE'] ?? 0),
+            $hd = $this->head($h, $r); $tr = self::trust((string)($r['BODY[HEADER]'] ?? ''), $h); $a = strtolower(Mime::addresses($h['from'][0] ?? '')[0]['a'] ?? '');
+            // A From address can be forged, so a picture needs a valid signature of that domain, or a person this mailbox has written to.
+            $dom = substr((string)strrchr($a, '@'), 1); $tr['ok'] = $dom !== '' && $tr['signed'] !== '' && ($dom === $tr['signed'] || str_ends_with($dom, '.' . $tr['signed']));
+            $known ??= $this->store->read('contacts');
+            $out[] = $hd + $tr + ['f' => $folder, 'u' => $uid, 'size' => (int)($r['RFC822.SIZE'] ?? 0),
                 'bcc' => Mime::addresses(implode(',', $h['bcc'] ?? [])), 'replyTo' => Mime::addresses($h['reply-to'][0] ?? ''),
                 'html' => $html, 'remote' => $remote, 'unsub' => self::unsub($h['list-unsubscribe'] ?? []),
-                'pic' => $this->folders()[$folder]['role'] === 'junk' ? '' : Pics::data($h['x-xmail-picture'][0] ?? '', 6000),
+                'pic' => $this->folders()[$folder]['role'] === 'junk' || !($tr['ok'] || isset($known[$a]) || $this->folders()[$folder]['role'] === 'sent') ? '' : Pics::data($h['x-xmail-picture'][0] ?? '', 6000),
                 'atts' => array_values(array_map(fn($p) => ['p' => $p['num'], 'name' => $p['name'], 'type' => $p['type'], 'size' => self::size($p)],
                     array_filter($parts, fn($p) => !$p['text'] && !isset($used[$p['num']]))))];
         }

@@ -72,6 +72,15 @@ ok "scheduled copy moved to Sent" "has info@demo.test INBOX.Sent sched"
 ok "another account's mailbox is refused" "has victim@other.test INBOX.Snoozed steal && ! has victim@other.test INBOX steal"
 php /usr/local/xmail/bin/worker.php; ok "second run sends nothing more" "[ \$(grep -c ^cust1 /tmp/sent.txt) = 1 ]"
 
+# ---- stopped accounts and mailboxes must not send ----
+sent() { grep -c "$1" /tmp/sent.txt; }
+sj() { job $1 "\"box\":\"$2\",\"type\":\"send\",\"due\":$((n-5)),\"mid\":\"<s$1@x>\",\"from\":\"$2\",\"rcpt\":[\"r$1@client.test\"]"; printf 'Subject: s\r\n\r\nx\r\n' > $Q/$(printf '%024x' $1).eml; chown cust1: $Q/*.eml; }
+mkdir -p /home/cust1/etc/demo.test; printf 'info:x:1\nlocked:x:1\n' > /home/cust1/etc/demo.test/passwd; printf 'info:$6$ok:1\nlocked:!!$6$x:1\n' > /home/cust1/etc/demo.test/shadow; chown -R cust1: /home/cust1/etc; chmod 711 /home/cust1
+W1="php /usr/local/xmail/bin/worker.php"
+sj 11 info@demo.test; mkdir -p /var/cpanel/suspended; touch /var/cpanel/suspended/cust1; $W1; ok "suspended account does not send" "[ \$(sent r11@) = 0 ]"
+rm /var/cpanel/suspended/cust1; echo info@demo.test > /etc/outgoing_mail_suspended_users; $W1; ok "stopped mailbox does not send" "[ \$(sent r11@) = 0 ]"
+echo cust1 > /etc/outgoing_mail_suspended_users; $W1; ok "stopped account does not send" "[ \$(sent r11@) = 0 ]"
+rm /etc/outgoing_mail_suspended_users; sj 12 locked@demo.test; sj 13 gone@demo.test; $W1; ok "active mailbox sends again, locked and deleted ones do not" "[ \$(sent r11@) = 1 ] && [ \$(sent r12@) = 0 ] && [ \$(sent r13@) = 0 ]"
 for i in $(seq 1 3000); do echo "u$i:x:$((5000+i)):100::/home/u$i:/bin/false"; done >> /etc/passwd; (cd /var/cpanel/users; seq -f 'u%g' 1 3000 | xargs touch)
 rm -f $Q/*; s=$(date +%s%N); php /usr/local/xmail/bin/worker.php; ms=$(( ($(date +%s%N)-s)/1000000 )); echo "      idle worker with 3000 accounts: $ms ms"; ok "idle worker is light" "[ $ms -lt 1500 ]"
 /usr/local/bin/xmail uninstall; ok "uninstall is clean" "[ ! -e $W ] && [ ! -e $R ] && [ ! -e /usr/local/xmail ] && [ ! -e /etc/cron.d/xmail ] && [ -d /home/cust1/.xmail ]"
