@@ -1,0 +1,86 @@
+#!/bin/bash
+# X Mail management for cPanel & WHM. Installed as /usr/local/bin/xmail
+set -u
+BASE=/usr/local/xmail
+CP=/usr/local/cpanel
+WEB=/usr/local/cpanel/base/3rdparty/xmail
+REG=/var/cpanel/webmail/webmail_xmail.yaml
+HOOK=/usr/local/xmail/bin/upcp-hook
+CRON=/etc/cron.d/xmail
+say() { [ -n "${QUIET:-}" ] || echo "$*"; }
+die() { echo "X Mail: $*" >&2; exit 1; }
+
+deploy() {
+    # Copy next to the live folder, then swap, so users never see a half-copied version.
+    local new="${WEB:?}.new" old="${WEB:?}.old"
+    rm -rf "${WEB:?}.new" "${WEB:?}.old"
+    cp -R "$BASE/app" "$new" || die "could not copy files"
+    chown -R root:root "$new"; chmod -R u=rwX,go=rX "$new"
+    [ ! -e "$WEB" ] || mv "$WEB" "$old"
+    mv "$new" "$WEB" || { [ ! -e "$old" ] || mv "$old" "$WEB"; die "could not activate the new version"; }
+    rm -rf "${WEB:?}.old"
+}
+
+register() {
+    mkdir -p /var/cpanel/webmail
+    # Same registration file that other third-party webmail apps use on cPanel.
+    printf -- '---\ndisplayname: "X Mail"\nicon: /3rdparty/xmail/assets/icon-64.png\nurl: /3rdparty/xmail/index.php\n' > "$REG.tmp" && chmod 644 "$REG.tmp" && mv -f "$REG.tmp" "$REG"
+}
+
+hook() {
+    if ! "$CP/bin/manage_hooks" list 2>/dev/null | grep -q "$HOOK"; then
+        "$CP/bin/manage_hooks" add script "$HOOK" --manual --category System --event upcp --stage post >/dev/null 2>&1 ||
+            say "Note: the cPanel update hook could not be added. The hourly check still repairs X Mail."
+    fi
+}
+
+cron() {
+    cat > "$CRON" <<C
+# X Mail: snoozed and scheduled mail, and a self-check in case a cPanel update failed half way.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * root $CP/3rdparty/bin/php $BASE/bin/worker.php >/dev/null 2>&1
+$((RANDOM % 60)) * * * * root QUIET=1 $BASE/bin/xmail repair >/dev/null 2>&1
+C
+    chmod 644 "$CRON"
+}
+
+healthy() { [ -f "$REG" ] && diff -rq "$BASE/app" "$WEB" >/dev/null 2>&1; }
+
+repair() {
+    [ -d "$BASE/app" ] || die "is not installed"
+    if healthy; then say "X Mail files are in place."; else deploy; register; say "X Mail files were restored."; fi
+    [ -f "$CRON" ] || cron
+    hook
+}
+
+status() {
+    local bad=0
+    t() { if eval "$2" >/dev/null 2>&1; then echo "  ok    $1"; else echo "  FAIL  $1"; bad=1; fi; }
+    echo "X Mail $(cat "$BASE/app/VERSION" 2>/dev/null)"
+    t "files deployed" 'diff -rq "$BASE/app" "$WEB"'
+    t "shown in cPanel webmail" '[ -f "$REG" ]'
+    t "cPanel update hook" '"$CP/bin/manage_hooks" list | grep -q "$HOOK"'
+    t "cron job" '[ -f "$CRON" ]'
+    t "cPanel PHP modules" '( m=$("$CP/3rdparty/bin/php" -m); for x in mbstring dom iconv json openssl; do grep -qix "$x" <<<"$m" || exit 1; done )'
+    t "Dovecot answers on 127.0.0.1:143" '( exec 9<>/dev/tcp/127.0.0.1/143; read -t 5 -u 9 l; [[ $l == "* OK"* ]] )'
+    t "Exim answers on 127.0.0.1:587 or 25" '( exec 9<>/dev/tcp/127.0.0.1/587 || exec 9<>/dev/tcp/127.0.0.1/25; read -t 15 -u 9 l; [[ $l == 220* ]] )'
+    t "doveadm is available" '[ -x /usr/bin/doveadm ]'
+    return $bad
+}
+
+uninstall() {
+    "$CP/bin/manage_hooks" delete script "$HOOK" --manual --category System --event upcp --stage post >/dev/null 2>&1
+    rm -f "$REG" "$CRON" /usr/local/bin/xmail
+    rm -rf /usr/local/cpanel/base/3rdparty/xmail /usr/local/xmail
+    echo "X Mail was removed. Mail is untouched. User settings stay in ~/.xmail and /var/cpanel/xmail."
+}
+
+[ "$(id -u)" = 0 ] || die "run this as root"
+case "${1:-}" in
+    install) deploy; register; cron; hook; ln -sfn "$BASE/bin/xmail" /usr/local/bin/xmail; status ;;
+    repair) repair ;;
+    status) status ;;
+    update) shift; curl -fsSL https://raw.githubusercontent.com/xmarthost/x-mail/main/install.sh | bash -s -- "$@" ;;
+    uninstall) uninstall ;;
+    *) echo "Usage: xmail status | repair | update | uninstall" ;;
+esac

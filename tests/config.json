@@ -1,0 +1,1 @@
+{ "imap_host": "dovecot", "smtp_host": "mailpit", "smtp_ports": [1025], "sendmail": "" }

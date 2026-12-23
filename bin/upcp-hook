@@ -1,0 +1,4 @@
+#!/bin/bash
+# Called by cPanel after every update. cPanel expects "1" on success.
+QUIET=1 /usr/local/xmail/bin/xmail repair >/dev/null 2>&1 </dev/null
+echo "1 X Mail checked"

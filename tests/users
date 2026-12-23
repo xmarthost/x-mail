@@ -1,0 +1,2 @@
+info@demo.test:{PLAIN}test-pass::::::
+info@demo.test/abc123:{PLAIN.b64}YWJjMTIzWzo6Y3BzZXM6Ol16eno=::::::user=info@demo.test

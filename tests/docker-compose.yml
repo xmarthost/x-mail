@@ -1,0 +1,18 @@
+# Test bench only. X Mail does not use Docker on cPanel servers.
+name: xmail-test
+services:
+  dovecot:
+    image: dovecot/dovecot:2.3-latest
+    volumes: ["./dovecot.conf:/etc/dovecot/dovecot.conf:ro", "./users:/etc/dovecot/users:ro"]
+    tmpfs: ["/srv/mail:uid=1000,gid=1000,mode=0770"]
+  mailpit:
+    image: axllent/mailpit
+    environment: { MP_SMTP_AUTH_ACCEPT_ANY: 1, MP_SMTP_AUTH_ALLOW_INSECURE: 1 }
+    ports: ["127.0.0.1:18025:8025"]
+  php:
+    image: php:8.3-cli
+    working_dir: /src
+    environment: { PHP_CLI_SERVER_WORKERS: 12 }
+    command: sh -c "mkdir -p /home/demo && php -d opcache.enable_cli=1 -S 0.0.0.0:8080 tests/router.php"
+    volumes: ["..:/src:ro"]
+    ports: ["127.0.0.1:18080:8080"]

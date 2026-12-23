@@ -1,0 +1,15 @@
+<?php
+// Checks that need no server. Mailpit adds its own Bcc header, so the Bcc check lives here.
+require __DIR__ . '/../app/lib/App.php';
+use XMail\{Mime, Smtp, Html};
+$n = 0; $t = function (string $k, bool $c) use (&$n) { if (!$c) { $n++; echo "FAIL $k\n"; } };
+$b = array_map(fn($i) => ['n' => "Person $i", 'a' => "hidden$i@x.test"], range(1, 9));
+$m = Mime::build(['from' => ['n' => '', 'a' => 'a@b.test'], 'to' => [['n' => '', 'a' => 'c@d.test']], 'bcc' => $b, 'subject' => 's', 'html' => "Bcc: body text stays<br>x", 'mid' => '<1@x>']);
+$t('bcc present in saved copy', substr_count($m, 'hidden') === 9);
+$s = Smtp::stripBcc($m);
+$t('bcc stripped before sending', strpos($s, 'hidden') === false && strpos($s, 'Bcc: body text stays') !== false && strpos($s, "\r\nSubject: s\r\n") !== false);
+$t('address parsing', Mime::addresses('"Khan, Ali" <a@b.c>, x@y.z (Zed), Team: d@e.f;')[0] === ['n' => 'Khan, Ali', 'a' => 'a@b.c']);
+foreach (['<a href="java&#10;script:alert(1)">x</a>', '<a href=" jAvAsCrIpT:alert(1)">x</a>', '<img src="data:image/svg+xml;base64,PHN2Zz4=">', '<div style="background:u\\72l(//e.test/x)">x</div>',
+    '<style>@import "//e.test/x";a{b:url(//e.test)}</style><b>y</b>', '<a href="data:text/html,x">x</a>', '<base href="//e.test">', '<meta http-equiv=refresh content="0;//e.test">'] as $x)
+    $t("sanitize $x", !preg_match('/alert|svg|url\s*\(|src=|href=|data:text|refresh|@import/i', (new Html())->clean($x)));
+echo $n ? "$n failed\n" : "unit ok\n"; exit($n ? 1 : 0);

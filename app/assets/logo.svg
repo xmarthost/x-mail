@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="X Mail">
+<defs>
+<linearGradient id="a" x1=".1" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#1fd0ae"/><stop offset=".45" stop-color="#009474"/><stop offset="1" stop-color="#005247"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00a482"/><stop offset=".5" stop-color="#007a63"/><stop offset="1" stop-color="#00574b"/></linearGradient>
+<linearGradient id="u" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12b894"/><stop offset="1" stop-color="#008a6e"/></linearGradient>
+<linearGradient id="l" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#008a6e"/><stop offset="1" stop-color="#006252"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#003b33" stop-opacity=".42"/><stop offset="1" stop-color="#003b33" stop-opacity="0"/></linearGradient>
+<clipPath id="q"><rect width="256" height="256" rx="58"/></clipPath>
+</defs>
+<g clip-path="url(#q)">
+<path fill="url(#a)" d="M0 0h256v256H0z"/>
+<path fill="#fff" opacity=".07" d="M0 0h256v18C190 26 150 70 96 92 60 107 24 108 0 104z"/>
+<path fill="#002f29" opacity=".16" d="M256 118v138H44c92-8 176-54 212-138z"/>
+<rect x="30" y="196" width="196" height="26" rx="13" fill="url(#s)"/>
+</g>
+<rect x="26" y="57" width="204" height="147" rx="21" fill="#fff"/>
+<path fill="url(#u)" d="M131 111l35-29.500C182 68 199 64.500 226 65.500l2.500 5.500L156 133z"/>
+<path fill="url(#l)" d="M99.500 136.500l25 22L99 180c-14 12-25 15.500-41 15.500l-28.500-.7z"/>
+<path fill="url(#r)" d="M30 66c25-1.500 47 2.500 67.500 20.500L227 195.500c-31 2-51 .5-69-15L27.500 71.500z"/>
+</svg>
