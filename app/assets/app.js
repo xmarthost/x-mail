@@ -598,8 +598,14 @@ function bodyFrame(m, images, print) {
     if (!print) d.querySelectorAll('img[src^="api.php?a=att"]').forEach(i => { if (i.closest('a')) return; i.style.cursor = 'zoom-in'; i.addEventListener('click', () => i.naturalWidth > 80 && viewer([{ name: i.alt || 'Image', type: 'image/png', u: i.getAttribute('src').replace(/&in=1/, '') }], 0)); });
     let q = null;
     if (!print && T && T.msgs && T.msgs.length > 1) { q = d.querySelector('.gmail_quote') || [...d.querySelectorAll('body>blockquote,body>div>blockquote')].at(-1); const p = q && q.previousElementSibling; if (q && q.textContent.trim().length > 40 && d.body.textContent.trim().length > q.textContent.trim().length + 2) { const hid = [q]; if (p && /:\s*$/.test(p.textContent) && p.textContent.length < 300) hid.push(p); const set = v => hid.forEach(x => { x.style.display = v; }); set('none'); w.append(h('button.dots', { title: 'Show quoted text', 'aria-label': 'Show quoted text', onclick: e => { const sh = q.style.display; set(sh ? '' : 'none'); size(); } }, '•••')); } }
-    let lw = 0;
-    const size = () => { if (!f.isConnected) return; const b = d.body; if (f.clientWidth !== lw) { lw = f.clientWidth; b.style.zoom = ''; const s = b.scrollWidth; if (s > lw + 4) b.style.zoom = Math.max(.45, lw / s); } const H = Math.ceil(b.getBoundingClientRect().height) + 4; const n = Math.max(H, 30) + 'px'; if (f.style.height !== n) f.style.height = n; };
+    // A page height of 100% would follow the frame, and the frame follows the page.
+    for (const e of [d.documentElement, d.body]) for (const [k, v] of [['height', 'auto'], ['min-height', '0'], ['max-height', 'none']]) e.style.setProperty(k, v, 'important');
+    let lw = 0, stuck = 0;
+    const tall = () => Math.ceil(d.body.getBoundingClientRect().height) + 4;
+    const size = () => { if (!f.isConnected || (stuck && f.clientWidth === lw)) return; const b = d.body; if (f.clientWidth !== lw) { lw = f.clientWidth; b.style.zoom = ''; const s = b.scrollWidth; if (s > lw + 4) b.style.zoom = Math.max(.45, lw / s); } stuck = 0; let H = Math.max(tall(), 30); if (f.style.height === H + 'px') return; f.style.height = H + 'px';
+      // Still growing only because the frame grew: settle after a few rounds and let the message scroll.
+      for (let i = 0; i < 4; i++) { const n = Math.max(tall(), 30); if (n === H) return; H = n; f.style.height = H + 'px'; }
+      stuck = 1; b.style.overflowY = 'auto'; };
     size(); let c = 0; const t = setInterval(() => { size(); if (++c > 25 || !f.isConnected) clearInterval(t); }, 250); f._size = size;
   });
   w.append(f); return w;

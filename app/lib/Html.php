@@ -121,6 +121,9 @@ final class Html
         $s = preg_replace('#/\*.*?\*/#s', '', $s) ?? '';
         $s = preg_replace('/@import/i', '@x-off', $s) ?? ''; // renamed, never cut out, so the pieces around it cannot form a new one
         $s = preg_replace('/(url|image|image-set|expression|src)\s*\([^)]*\)?/i', 'none', $s) ?? '';
+        // The message frame is as tall as the message, so a height taken from the window would grow without end.
+        $s = preg_replace('/(?<![\w-])((?:min-|max-)?(?:height|block-size))\s*:[^;{}]*?\d(?:[sld]?v(?:h|b|min|max))\b[^;{}]*/i', '$1:auto', $s) ?? '';
+        $s = preg_replace_callback('/(?<![\w#-])(-?(?:\d+(?:\.\d+)?|\.\d+))[sld]?v(?:h|b|min|max)\b/i', fn($m) => round((float)$m[1] * 7, 2) . 'px', $s) ?? '';
         return preg_replace('/(behavior|-moz-binding)\s*:/i', 'x-off:', $s) ?? '';
     }
 
